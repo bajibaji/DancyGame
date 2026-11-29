@@ -30,7 +30,9 @@ interface GameStore {
   snapshot: (Snapshot & { metCharacters: string[] }) | null
   lastActiveAt: number | null
   recapPending: boolean
+  recapOpen: boolean
   start: () => void
+  resume: () => void
   choose: (key: ChoiceKey, sceneId: string) => void
   advance: (scene: Scene) => void
   solvePuzzle: (a: string, b: string) => Recipe | null
@@ -43,6 +45,7 @@ interface GameStore {
   setScreen: (screen: string) => void
   enterSession: (now: number) => void
   recordActive: (now: number) => void
+  deferRecap: () => void
   dismissRecap: () => void
 }
 
@@ -83,6 +86,7 @@ function mergeRaw(saved: unknown, current: GameStore): GameStore {
     runSeed: Number.isInteger(merged.runSeed) && merged.runSeed >= 0 && merged.runSeed <= 0xffffffff ? merged.runSeed : 0,
     lastActiveAt: typeof merged.lastActiveAt === 'number' && Number.isFinite(merged.lastActiveAt) && merged.lastActiveAt > 0 ? merged.lastActiveAt : null,
     recapPending: Boolean(merged.recapPending) && merged.started && !merged.ending && isReleasedScene(merged.sceneId),
+    recapOpen: false,
   }
   if (!isReleasedScene(state.sceneId) || state.ending || state.sceneId === 'c0609' || state.visited.includes('c0609')) return state
   const notebookSource = state.sceneId === 'c0614b' || state.visited.includes('c0614b') || state.appliedScenes.includes('c0614b')
@@ -166,6 +170,7 @@ export const useGameStore = create<GameStore>()(
       screen: 'title',
       lastActiveAt: null,
       recapPending: false,
+      recapOpen: false,
       sceneId: initial.sceneId,
       runSeed: initial.runSeed,
       meta: initial.meta,
@@ -189,6 +194,7 @@ export const useGameStore = create<GameStore>()(
           screen: 'story',
           lastActiveAt: Date.now(),
           recapPending: false,
+          recapOpen: false,
           metCharacters: ['jiangjia'],
           started: true,
           ending: null,
@@ -196,9 +202,16 @@ export const useGameStore = create<GameStore>()(
           snapshot: null,
         })
       },
+      resume: () => {
+        const state = get()
+        const now = Date.now()
+        const pending = state.started && !state.ending && isReleasedScene(state.sceneId) &&
+          (state.recapPending || shouldShowRecap(state, state.lastActiveAt, now))
+        set({ lastActiveAt: now, recapPending: pending, recapOpen: pending })
+      },
       choose: (key, sceneId) => {
         const state = get()
-        if (state.recapPending || !isReleasedScene(state.sceneId)) return
+        if (state.recapOpen || !isReleasedScene(state.sceneId)) return
         if (sceneId !== state.sceneId) return
         const scene = getScene(sceneId)
         if (!scene) return
@@ -232,7 +245,7 @@ export const useGameStore = create<GameStore>()(
         set({ ...next, ...entered, snapshot, screen: 'story' })
       },
       advance: (scene) => {
-        if (get().recapPending || !isReleasedScene(get().sceneId)) return
+        if (get().recapOpen || !isReleasedScene(get().sceneId)) return
         if (scene.id !== get().sceneId || scene.options?.length) return
         if (scene.ending) {
           if (scene.ending === 'auto' || scene.ending === 'good') get().finishAutoEnding()
@@ -246,7 +259,7 @@ export const useGameStore = create<GameStore>()(
       },
       solvePuzzle: (a, b) => {
         const state = get()
-        if (state.recapPending || !isReleasedRecipe([a, b])) return null
+        if (state.recapOpen || !isReleasedRecipe([a, b])) return null
         const result = engineSolvePuzzle(
           {
             sceneId: state.sceneId,
@@ -269,7 +282,7 @@ export const useGameStore = create<GameStore>()(
       },
       finishAutoEnding: () => {
         const state = get()
-        if (state.recapPending || !isReleasedScene(state.sceneId)) return
+        if (state.recapOpen || !isReleasedScene(state.sceneId)) return
         const ending = decideEnding({
           sceneId: state.sceneId,
           runSeed: state.runSeed,
@@ -295,7 +308,7 @@ export const useGameStore = create<GameStore>()(
       },
       undo: () => {
         const state = get()
-        if (state.recapPending || !state.snapshot) return
+        if (state.recapOpen || !state.snapshot) return
         if (Date.now() - state.snapshot.at >= CHOICE_UNDO_MS) {
           set({ snapshot: null })
           return
@@ -319,6 +332,7 @@ export const useGameStore = create<GameStore>()(
           screen: 'title',
           lastActiveAt: null,
           recapPending: false,
+          recapOpen: false,
           metCharacters: ['jiangjia'],
           started: false,
           ending: null,
@@ -335,7 +349,8 @@ export const useGameStore = create<GameStore>()(
       recordActive: (now) => {
         if (get().started) set({ lastActiveAt: now })
       },
-      dismissRecap: () => set({ recapPending: false, lastActiveAt: Date.now() }),
+      deferRecap: () => set({ recapOpen: false }),
+      dismissRecap: () => set({ recapPending: false, recapOpen: false, lastActiveAt: Date.now() }),
     }),
     {
       name: 'jiangjia.save.v1',

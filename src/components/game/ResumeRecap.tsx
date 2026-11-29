@@ -1,22 +1,29 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { buildStoryRecap } from '../../game/recap'
 import { useGameStore } from '../../stores/gameStore'
 
 export default function ResumeRecap() {
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const state = useGameStore()
   const dialog = useRef<HTMLDialogElement>(null)
-  const { sceneId, visited, history, clues } = state
+  const previousPath = useRef(pathname)
+  const { sceneId, visited, history, clues, recapOpen, deferRecap } = state
   const recap = useMemo(() => buildStoryRecap({ sceneId, visited, history, clues }), [sceneId, visited, history, clues])
-  const open = state.recapPending && state.started && !state.ending
+  const open = pathname === '/story' && recapOpen && state.started && !state.ending
 
   useEffect(() => {
+    if (previousPath.current === '/story' && pathname !== '/story') deferRecap()
+    previousPath.current = pathname
     const element = dialog.current
     if (!element) return
     if (open && !element.open) element.showModal()
     else if (!open && element.open) element.close()
-  }, [open])
+    return () => {
+      if (element.open) element.close()
+    }
+  }, [open, pathname, deferRecap])
 
   return (
     <dialog

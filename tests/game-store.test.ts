@@ -201,12 +201,17 @@ describe('游玩进度', () => {
     expect(store.getState().recapPending).toBe(false)
     store.getState().recordActive(now)
     store.getState().enterSession(now + 4 * 60 * 60 * 1000)
-    expect(store.getState().recapPending).toBe(true)
+    expect(store.getState()).toMatchObject({ recapPending: true, recapOpen: false })
+    store.getState().resume()
+    expect(store.getState()).toMatchObject({ recapPending: true, recapOpen: true })
     store.getState().choose('A', 'pw05c')
     expect(store.getState()).toMatchObject({ sceneId: before.sceneId, history: before.history, meta: before.meta, runSeed: 17 })
     const saved = JSON.parse(storage.getItem(SAVE_KEY)!)
     const { store: reopened } = await loadStore(saved.state, saved.version)
-    expect(reopened.getState().recapPending).toBe(true)
+    expect(reopened.getState()).toMatchObject({ recapPending: true, recapOpen: false })
+    expect(saved.state.recapOpen).toBeUndefined()
+    reopened.getState().resume()
+    expect(reopened.getState().recapOpen).toBe(true)
     reopened.getState().dismissRecap()
     expect(reopened.getState()).toMatchObject({ recapPending: false, sceneId: before.sceneId, meta: before.meta, history: before.history, runSeed: 17 })
     reopened.getState().enterSession(Date.now())
@@ -227,6 +232,8 @@ describe('游玩进度', () => {
     expect(store.getState().recapPending).toBe(false)
     store.getState().recordActive(1_900_000_000_000)
     store.getState().enterSession(1_900_000_000_000 + 4 * 60 * 60 * 1000)
+    expect(store.getState()).toMatchObject({ recapPending: true, recapOpen: false })
+    store.getState().resume()
     store.getState().advance(getScene('pw05a')!)
     store.getState().undo()
     store.getState().finishAutoEnding()
@@ -236,6 +243,76 @@ describe('游玩进度', () => {
     expect(store.getState().sceneId).toBe('pw05b')
   })
 
+
+  it('主页等待与查看设置不消耗待看提要，只在主动继续时打开', async () => {
+    vi.useFakeTimers()
+    const last = 1_900_000_000_000
+    const now = last + 4 * 60 * 60 * 1000
+    vi.setSystemTime(now)
+    const saved = { ...createInitialState('pw05a', 29), started: true, screen: 'title', lastActiveAt: last }
+    const { store, storage } = await loadStore(saved, 3)
+    store.getState().enterSession(now)
+    expect(store.getState()).toMatchObject({ screen: 'title', recapPending: true, recapOpen: false })
+    store.getState().recordActive(now + 60_000)
+    store.getState().setScreen('settings')
+    expect(store.getState()).toMatchObject({ recapPending: true, recapOpen: false })
+    const raw = JSON.parse(storage.getItem(SAVE_KEY)!)
+    const { store: reloaded } = await loadStore(raw.state, raw.version)
+    expect(reloaded.getState()).toMatchObject({ recapPending: true, recapOpen: false })
+    reloaded.getState().resume()
+    expect(reloaded.getState()).toMatchObject({ sceneId: saved.sceneId, meta: saved.meta, history: [], runSeed: 29, screen: 'settings', recapPending: true, recapOpen: true })
+    reloaded.getState().dismissRecap()
+    reloaded.getState().resume()
+    expect(reloaded.getState()).toMatchObject({ recapPending: false, recapOpen: false })
+  })
+
+  it('直接点击继续也会检查离开时间，剧情页切回前台只待提醒、不强弹', async () => {
+    vi.useFakeTimers()
+    const last = 1_900_000_000_000
+    const now = last + 4 * 60 * 60 * 1000
+    vi.setSystemTime(now)
+    const { store } = await loadStore({ ...createInitialState('pw05a', 29), started: true, lastActiveAt: last }, 3)
+    store.getState().resume()
+    expect(store.getState()).toMatchObject({ recapPending: true, recapOpen: true })
+    store.getState().dismissRecap()
+    store.getState().recordActive(last)
+    store.getState().enterSession(now)
+    expect(store.getState()).toMatchObject({ recapPending: true, recapOpen: false })
+    store.getState().advance(getScene('pw05a')!)
+    expect(store.getState().sceneId).toBe('pw05b')
+  })
+
+  it.each([
+    { sceneId: 'pw05a', started: true, ending: null, lastActiveAt: null },
+    { sceneId: 'pw05a', started: true, ending: null, lastActiveAt: Date.now() },
+    { sceneId: 'p01a', started: false, ending: null, lastActiveAt: 100 },
+    { sceneId: 'c0716a', started: true, ending: 'bad' as const, lastActiveAt: 100 },
+    { sceneId: 'c0304a', started: true, ending: null, lastActiveAt: 100 },
+  ])('继续 $sceneId 时不符合条件就不打开提要', async ({ sceneId, ...saved }) => {
+    const { store } = await loadStore({ ...createInitialState(sceneId), ...saved }, 3)
+    store.getState().resume()
+    expect(store.getState()).toMatchObject({ recapPending: false, recapOpen: false })
+  })
+
+  it('弹窗未读就返回主页会延后提醒，不锁住档案操作，再继续仍可查看', async () => {
+    const saved = { ...createInitialState('pw05a', 29), started: true, clues: ['C27', 'C28'], recapPending: true }
+    const { store } = await loadStore(saved, 3)
+    store.getState().resume()
+    expect(store.getState().recapOpen).toBe(true)
+    expect(store.getState().solvePuzzle('C27', 'C28')).toBeNull()
+    store.getState().deferRecap()
+    expect(store.getState()).toMatchObject({ recapPending: true, recapOpen: false })
+    expect(store.getState().solvePuzzle('C27', 'C28')?.id).toBe('D11')
+    store.getState().resume()
+    expect(store.getState()).toMatchObject({ recapPending: true, recapOpen: true, solved: ['D11'], sceneId: saved.sceneId })
+  })
+
+  it('已结案档点击继续不改变结案画面或重新触发提要', async () => {
+    const saved = { ...createInitialState('c0716a', 29), started: true, ending: 'bad' as const, screen: 'ending', lastActiveAt: 100 }
+    const { store } = await loadStore(saved, 3)
+    store.getState().resume()
+    expect(store.getState()).toMatchObject({ sceneId: saved.sceneId, ending: 'bad', screen: 'ending', recapPending: false, recapOpen: false, meta: saved.meta, history: [] })
+  })
 
   it('第五章结束停在敬请期待，刷新不结算第六章，仍可撤销最后选择', async () => {
     const { store, storage } = await loadStore({ ...createInitialState('festivalbridgec', 19), started: true }, 3)

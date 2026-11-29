@@ -57,7 +57,7 @@ function ReleasedStoryPage() {
   const readingMode = useSettingsStore((s) => s.readingMode)
   const reducedMotion = useSettingsStore((s) => s.reducedMotion)
   const autoAdvance = useSettingsStore((s) => s.autoAdvance)
-  const recapPending = useGameStore((s) => s.recapPending)
+  const recapOpen = useGameStore((s) => s.recapOpen)
   const [readScene, setReadScene] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<{ sceneId: string; message: string | null; canUndo: boolean } | null>(null)
   const [selectedCharacter, setSelectedCharacter] = useState<SelectedCharacter | null>(null)
@@ -117,8 +117,8 @@ function ReleasedStoryPage() {
   }, [scene, snapshot, clues, memories])
 
   useEffect(() => {
-    if (activeBody && !recapPending) meet(activeBody)
-  }, [activeBody, meet, recapPending])
+    if (activeBody && !recapOpen) meet(activeBody)
+  }, [activeBody, meet, recapOpen])
 
   useLayoutEffect(() => {
     if (readingMode !== 'single') return
@@ -168,13 +168,13 @@ function ReleasedStoryPage() {
   }, [sceneId, readingMode, activeBody])
 
   useEffect(() => {
-    if (!pageVisible || recapPending || !autoAdvance || !scene || scene.options?.length || !textReady || resolveSceneFollowUps(scene, solved).length) return
+    if (!pageVisible || recapOpen || !autoAdvance || !scene || scene.options?.length || !textReady || resolveSceneFollowUps(scene, solved).length) return
     const remainingUndo = snapshot ? CHOICE_UNDO_MS - (Date.now() - snapshot.at) : 0
     const timer = setTimeout(() => {
       if (document.visibilityState === 'visible') advance(scene)
     }, Math.max(3000, remainingUndo))
     return () => clearTimeout(timer)
-  }, [autoAdvance, scene, textReady, advance, snapshot, solved, recapPending, pageVisible])
+  }, [autoAdvance, scene, textReady, advance, snapshot, solved, recapOpen, pageVisible])
 
   const characterCard = useMemo(
     () => (selectedCharacter ? RELEASED_CHARACTERS.find((c) => c.id === selectedCharacter.id) : undefined),
@@ -215,7 +215,7 @@ function ReleasedStoryPage() {
     }),
     [onChoose, onAdvance, onUndo, navigate, selectedCharacter],
   )
-  useGameKeys(keys, !recapPending)
+  useGameKeys(keys, !recapOpen)
 
   useEffect(() => {
     if (!scene) repairScene()

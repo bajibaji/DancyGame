@@ -14,12 +14,18 @@ export default function TitlePage() {
   const navigate = useNavigate()
   const [confirmOpen, setConfirmOpen] = useState(false)
   const start = useGameStore((s) => s.start)
+  const resume = useGameStore((s) => s.resume)
   const history = useGameStore((s) => s.history)
   const started = useGameStore((s) => s.started)
   const hasSave = started || history.length > 0
 
   const onStart = () => {
     start()
+    navigate('/story')
+  }
+
+  const onContinue = () => {
+    resume()
     navigate('/story')
   }
 
@@ -106,7 +112,7 @@ export default function TitlePage() {
             <SpecularButton
               size="lg"
               radius={18}
-              onClick={hasSave ? () => navigate('/story') : onStart}
+              onClick={hasSave ? onContinue : onStart}
               lineColor="var(--color-accent)"
               textColor="var(--color-text-hi)"
               className="md:w-[260px]"
