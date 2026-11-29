@@ -5,7 +5,7 @@ import { applyEffects, CHOICE_UNDO_MS, choose as engineChoose, createInitialStat
 import { choiceOffers } from '../game/choices'
 import { solvePuzzle as engineSolvePuzzle } from '../game/puzzle'
 import type { Recipe } from '../game/puzzle'
-import { CHAPTERS, getScene, getSceneBaseId, START_SCENE } from '../content/index'
+import { CHAPTERS, getScene, getSceneBaseId, RETIRED_OPENING_SCENES, START_SCENE } from '../content/index'
 import { characterIdsInText } from '../game/characterNames'
 import { isReleasedRecipe, isReleasedScene } from '../content/release'
 import { shouldShowRecap } from '../game/recap'
@@ -62,16 +62,23 @@ function migrateSave(persisted: unknown, version: number): GameStore {
 
 function validSceneId(state: GameStore): string {
   if (getScene(state.sceneId)) return state.sceneId
+  if (RETIRED_OPENING_SCENES[state.sceneId]) return RETIRED_OPENING_SCENES[state.sceneId]
   for (let i = state.visited.length - 1; i >= 0; i--) {
-    if (getScene(state.visited[i])) return state.visited[i]
+    const id = RETIRED_OPENING_SCENES[state.visited[i]] ?? state.visited[i]
+    if (getScene(id)) return id
   }
   return START_SCENE
 }
 
 function mergeRaw(saved: unknown, current: GameStore): GameStore {
   const merged = { ...current, ...(saved as Partial<GameStore>) }
+  const remap = (ids: string[]) => ids.some((id) => RETIRED_OPENING_SCENES[id])
+    ? Array.from(new Set(ids.map((id) => RETIRED_OPENING_SCENES[id] ?? id)))
+    : ids
   const state: GameStore = {
     ...merged,
+    visited: remap(merged.visited),
+    appliedScenes: remap(merged.appliedScenes),
     meta: { ...merged.meta, world: merged.meta?.world ?? 0 },
     runSeed: Number.isInteger(merged.runSeed) && merged.runSeed >= 0 && merged.runSeed <= 0xffffffff ? merged.runSeed : 0,
     lastActiveAt: typeof merged.lastActiveAt === 'number' && Number.isFinite(merged.lastActiveAt) && merged.lastActiveAt > 0 ? merged.lastActiveAt : null,
@@ -83,9 +90,17 @@ function mergeRaw(saved: unknown, current: GameStore): GameStore {
   return { ...state, clues: state.clues.filter((id) => id !== 'C22') }
 }
 
+function resumeOpening(state: GameStore, requestedId: string): string {
+  if (!['c0101c', 'p03d', 'p03d_B', 'p03d_C'].includes(requestedId)) return requestedId
+  if (!state.history.some((entry) => entry.sceneId === 'p16c' && entry.next === 'c0101a')) return requestedId
+  const previous = state.history.find((entry) => entry.sceneId === 'c0101c' && /^lab01a(?:_[BC])?$/.test(entry.next ?? ''))
+  if (previous?.next) return previous.next
+  return getScene('p16c')!.options!.find((option) => option.effects.flags?.some((flag) => state.flags[flag]))?.next ?? 'lab01a'
+}
+
 function mergeSave(saved: unknown, current: GameStore): GameStore {
   const state = mergeRaw(saved, current)
-  const sceneId = validSceneId(state)
+  const sceneId = resumeOpening(state, validSceneId(state))
   const visited = state.visited.filter((id) => Boolean(getScene(id)))
   const appliedScenes = state.appliedScenes.filter((id) => Boolean(getScene(id)))
   const ordered = CHAPTERS.flatMap((chapter) => chapter.scenes).filter((scene) => !scene.inherits)
@@ -95,7 +110,7 @@ function mergeSave(saved: unknown, current: GameStore): GameStore {
     const index = ordered.findIndex((scene) => scene.id === id)
     return index >= 0 && currentIndex >= index
   }
-  const grantSources = reached('c0101a') ? ['c0101a'] : []
+  const grantSources = reached('c0101a') ? ['c0101a'] : reached('p09b') ? ['p09b'] : []
   for (const id of ['lab02b', 'money02b', 'clock01b', 'ring01b', 'yuan04a', 'yuan04b', 'key02a', 'well03a', 'shaftreview01a', 'hill03a', 'hospital01b', 'video02b', 'list01b', 'identity01a']) {
     if (passed(id)) grantSources.push(id)
   }
@@ -106,7 +121,8 @@ function mergeSave(saved: unknown, current: GameStore): GameStore {
   return { ...state, sceneId, visited, appliedScenes, clues: [...state.clues, ...missingClues], memories: [...ownedMemories, ...missingMemories] }
 }
 
-function withSceneEffects(state: GameStore, sceneId: string): Partial<GameStore> {
+function withSceneEffects(state: GameStore, requestedId: string): Partial<GameStore> {
+  const sceneId = resumeOpening(state, requestedId)
   if (!isReleasedScene(sceneId)) return { sceneId }
   const scene = getScene(sceneId)
   const visited =

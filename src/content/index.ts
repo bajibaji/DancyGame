@@ -83,6 +83,15 @@ for (const chapter of CHAPTERS) {
 
 export const START_SCENE = 'p01a'
 
+export const RETIRED_OPENING_SCENES: Readonly<Record<string, string>> = {
+  pw02a: 'pw04a', pw02a_B: 'pw04a_B', pw02a_C: 'pw04a_C',
+  pw02b: 'pw04b', pw02c: 'pw04b',
+  pw03a: 'pw04b', pw03a_B: 'pw04b', pw03a_C: 'pw04b', pw03b: 'pw04b', pw03c: 'pw04b',
+  pw07a: 'p04a', pw07a_B: 'p04a_B', pw07a_C: 'p04a_C', pw07b: 'p04b', pw07c: 'p04b',
+  pw08a: 'p05a', pw08a_B: 'p05a_B', pw08a_C: 'p05a_C', pw08b: 'p05b', pw08c: 'p05b',
+  p04d: 'p02a', p04d_B: 'p02a_B', p04d_C: 'p02a_C', p04e: 'p02b', p04f: 'p02b',
+}
+
 export function getScene(id: string): Scene | undefined {
   return SCENES.get(id)
 }

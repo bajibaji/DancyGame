@@ -7,17 +7,13 @@ import { resolveSceneBody } from '../src/game/narrative'
 const openingChapters = CHAPTERS.filter(({ chapter }) => ['prologue', 'ch01'].includes(chapter))
 
 describe('开场角色扮演的调查节拍', () => {
-  it('54 组三幕都有具体的新矛盾、发现或人物请求，不能删成空过渡', () => {
+  it('前两章每组三幕都有具体的新矛盾、发现或人物请求，不能删成空过渡', () => {
     const hooks: [string, string][] = [
       ['p01b', '回不了消息的人'],
       ['pw01b', '满杯酒'],
-      ['pw02b', '可明天呢'],
-      ['pw03b', '我是在问你'],
       ['pw04b', '窄缝'],
       ['pw05b', '八点'],
       ['pw06b', '他答应八点来的'],
-      ['pw07b', '第二通'],
-      ['pw08b', '那两分钟只在录像里'],
       ['p03b', '过了今天'],
       ['p04b', '去拿什么'],
       ['p05b', '鞋跟'],
@@ -27,8 +23,7 @@ describe('开场角色扮演的调查节拍', () => {
       ['p08b', '回过家'],
       ['p08e', '没有桶底'],
       ['p09b', '人群没有散'],
-      ['p03e', '知道人家会等'],
-      ['p04e', '所有能联系自己的东西'],
+      ['p03e', '取货人'],
       ['p02b', '另有一笔'],
       ['p10b', '后厨外'],
       ['p11b', '儿子在等父亲'],
@@ -163,7 +158,10 @@ describe('开场角色扮演的调查节拍', () => {
         expect(option.consequence).toMatch(/按掉来电|静音/)
         expect(body).toContain('回拨市局')
       } else expect(body).not.toContain('回拨市局')
-      expect(body).not.toContain('孟小禾')
+      expect(body).toContain('孟小禾')
+      expect(body).toContain('北园中学')
+      expect(body).toMatch(/旧照片|旧的照片|照片背面/)
+      expect(body).not.toContain('没有在这一刻说姓名')
     }
     expect(actions.size).toBe(5)
     expect(target.title).toBe('刚才的话还算数')
@@ -175,7 +173,7 @@ describe('开场角色扮演的调查节拍', () => {
     const ids = scenes.map(({ id }) => id)
     const departure = ids.indexOf('p03c')
     const discovery = ids.indexOf('p06a')
-    for (const id of ['pw05a', 'pw05b', 'pw06a', 'pw07a', 'pw07b', 'pw08a', 'pw08b']) {
+    for (const id of ['pw05a', 'pw05b', 'pw06a', 'p04a', 'p04b', 'p04c']) {
       expect(ids.indexOf(id), id).toBeGreaterThan(departure)
       expect(ids.indexOf(id), id).toBeLessThan(discovery)
     }
@@ -186,7 +184,7 @@ describe('开场角色扮演的调查节拍', () => {
     expect(getScene('p05a')!.body).toContain('十五个多小时')
     expect(getScene('pw05b')!.body).toContain('凌晨一点二十分')
     expect(getScene('pw06a')!.body).toContain('儿子整夜未归')
-    expect(getScene('pw07a')!.body).toContain('整个上午')
+    expect(getScene('p04a')!.body).toContain('午宴也没等到人')
     expect(getScene('c0105a')!.body).toContain('23:42')
     expect(getScene('c0109b')!.body).toContain('前夜二十三点四十二分')
     expect(getScene('c0101a')!.body).not.toContain('不到十二小时')
@@ -194,15 +192,15 @@ describe('开场角色扮演的调查节拍', () => {
   })
 
   it('三项状态在婚宴分段介绍，先总说结局，再解释线索、关系和危险', () => {
-    const ids = ['p01c', 'pw02c', 'pw03c', 'pw04c', 'pw05c']
+    const ids = ['p01c', 'p04c', 'pw01c', 'pw04c', 'pw05c']
     const guides = ids.map((id) => getScene(id)!.guide!)
     for (const guide of guides) {
       expect(guide.title).toBeTruthy()
       expect(guide.body).toContain('结局')
     }
     expect(guides[0].body).toContain('线索、关系、危险')
-    expect(guides[1].body).toContain('观察、核对和追问')
-    expect(guides[2].body).toContain('信任与支持')
+    expect(guides[1].body).toContain('核对不同来源')
+    expect(guides[2].body).toContain('信任与线索')
     expect(guides[3].body).toContain('危险累积过高会导向坏结局')
     expect(guides[4].body).toContain('关键事实与记忆')
     for (const id of ids) expect(getScene(id)!.options).toHaveLength(3)
@@ -213,7 +211,8 @@ describe('开场角色扮演的调查节拍', () => {
     for (const name of ['江嘉', '叶小满', '杜衡', '马宏图']) expect(introduction).toContain(name)
     expect(introduction).toMatch(/刑侦一队.*代理队长/)
     expect(introduction).toMatch(/六岁.*嘉兴/)
-    expect(getScene('p06b')!.body).toMatch(/陆晚.*技侦/)
+    expect(getScene('p05a')!.body).toMatch(/技侦陆晚/)
+    expect(getScene('p04c')!.body).toContain('查监控和通信的陆晚')
     expect(getScene('p06c')!.body).toMatch(/顾淮.*法医/)
     expect(getScene('p06d')!.body).toMatch(/贺川.*痕检/)
     expect(getScene('c0106b')!.body).toMatch(/战远.*特勤队员/)
@@ -221,5 +220,63 @@ describe('开场角色扮演的调查节拍', () => {
     expect(getScene('handoff01a')!.body).toContain('孟小禾')
     expect(getScene('handoff01b')!.body).toContain('袁衷')
     expect(getScene('handoff01b')!.body).toContain('正式结果还没回来')
+  })
+
+  it('序章止于首次现场交接，案件与私人悬念不被后续问询拖长', () => {
+    const chapter = openingChapters[0]
+    const scenes = chapter.scenes.filter(({ inherits }) => !inherits)
+    expect(scenes).toHaveLength(42)
+    expect(scenes.filter(({ options }) => options)).toHaveLength(14)
+    expect(scenes.findIndex(({ id }) => id === 'p06a')).toBe(24)
+    expect(scenes.at(-1)!.id).toBe('p09c')
+    for (const id of ['p03d', 'p02a', 'p10a', 'p12a', 'p14b', 'p16c']) expect(getScene(id)!.chapter).toBe('ch01')
+    for (const option of getScene('p09c')!.options!) {
+      expect(option.next).toBe('c0101a')
+      const state = choose(createInitialState('p09c'), getScene('p09c')!, option)
+      const body = resolveSceneBody(getScene(option.next)!, state.flags, state.history[0])
+      expect(body).toContain('桶里是马宏图')
+      expect(body).toContain('树上不是他的')
+      expect(body).not.toContain('再接明早的检验回执')
+    }
+  })
+
+  it('选择后果、正文和下一幕连读不重放完整长句，记忆先经历再入档', () => {
+    for (const scene of openingChapters[0].scenes.filter(({ options }) => options)) {
+      for (let seed = 0; seed < 16; seed++) for (const { option } of choiceOffers(scene, seed, { F_WEDDING_BLANK_CARD: true })) {
+        const state = choose(createInitialState(scene.id, seed), scene, option)
+        const next = getScene(option.next)!
+        const text = [resolveSceneBody(next, state.flags, state.history[0]), resolveSceneBody(getScene(next.next!)!, state.flags)].join('\n\n')
+        const sentences = text.split(/[。！？\n]/).map((part) => part.replace(/[，、；：「」\s]/g, '')).filter((part) => part.length >= 24)
+        expect(new Set(sentences).size, scene.id + '/' + option.key).toBe(sentences.length)
+        if (scene.id === 'p07c') expect(text).toMatch(/枪响[\s\S]*沙漏/)
+      }
+    }
+    expect(getScene('p09b')!.effects!.memories).toContain('M01')
+    for (const id of ['pw05c', 'p03f']) expect(JSON.stringify(getScene(id))).not.toContain('找本该打来的第二通')
+  })
+
+  it('纸张仍在原处才可接近，玻璃声与拦小工只发生一次', () => {
+    expect(getScene('pw04b')!.body).toContain('杜衡只好留在原处')
+    expect(getScene('pw04b')!.body).not.toContain('先回到喜棚')
+    const decision = getScene('pw04c')!
+    const option = decision.options![1]
+    const state = choose(createInitialState(decision.id), decision, option)
+    const body = resolveSceneBody(getScene(option.next)!, state.flags, state.history[0])
+    expect(body.match(/鞋底碾响/g)).toHaveLength(1)
+    expect(body.match(/将他拦住/g)).toHaveLength(1)
+    expect(option.consequence).not.toContain('玻璃')
+  })
+
+  it('帮厨留在石阶下，气味先经历再复核，树冠只揭露一次', () => {
+    const before = getScene('p05b')!.body
+    const decision = getScene('p05c')!.body
+    expect(before).toContain('甜里发苦')
+    expect(before).toContain('纱布就送到石阶下')
+    expect(decision).toContain('帮厨留在下面')
+    expect(decision).not.toContain('帮厨忽然攥住你的袖口')
+    expect(getScene('p14c')!.body).toContain('昨天在现场闻到的气味')
+    expect(getScene('p06e')!.body).toContain('皮肤')
+    expect(getScene('p06f')!.body.startsWith('灯架停住')).toBe(true)
+    for (const id of ['p05c', 'pw04c', 'pw05c']) expect(getScene(id)!.body).not.toMatch(/没有倒数的钟|眼下没人失去意识|也没有危险现场/)
   })
 })

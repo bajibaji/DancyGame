@@ -99,15 +99,15 @@ export const OPPORTUNITIES: Readonly<Record<string, readonly Opportunity[]>> = {
             "F_OPENING_PUBLIC"
           ]
         },
-        "consequence": "你将来电调成静音，面对叶小满问空椅留给谁。杜衡想接话，你先看着她，等这个位置的主人亲口决定怎样回答。",
-        "progress": "叶小满要亲自讲空椅的人，杜衡没有代答。"
+        "consequence": "你将来电调成静音，问叶小满空椅留给谁。摄影师先停下，邻桌也安静了些，她看向杜衡，手仍按着席卡，等你把问题问完。",
+        "progress": "小满当众说出孟小禾，杜衡知道你准备查学校和报案记录。"
       }
     },
     {
       "insteadOf": "B",
-      "context": "那张没有姓名的席卡仍压在她手底，她还没说完十年前的事。",
+      "context": "那张没有姓名的席卡仍压在她手底，笔就在旁边，她还没有松手。",
       "action": {
-        "label": "把席卡递给她，请她决定什么时候把名字告诉你。",
+        "label": "把席卡递给她，请她写下想让你去查的人。",
         "tendency": "empathy",
         "risk": "low",
         "effects": {
@@ -119,8 +119,8 @@ export const OPPORTUNITIES: Readonly<Record<string, readonly Opportunity[]>> = {
             "F_OPENING_CARD_ROUTE"
           ]
         },
-        "consequence": "你将来电调成静音，把空席卡递给叶小满，请她自己定什么时候讲。她找来一支笔，在纸背停住，杜衡没有再伸手。",
-        "progress": "席卡问号留下，叶小满约好今晚单独回答。"
+        "consequence": "你将来电调成静音，把席卡递给叶小满，请她写下想让你去查的人。她找来一支笔，先将纸背压平，杜衡没有再伸手。",
+        "progress": "小满在席卡写下孟小禾与问号，旧照片交给你查学校。"
       }
     }
   ],
@@ -130,7 +130,7 @@ export const OPPORTUNITIES: Readonly<Record<string, readonly Opportunity[]>> = {
       "requires": "F_WEDDING_BLANK_CARD",
       "context": "叶小满经过时碰了碰你口袋，提醒你刚收过那张问号席卡。",
       "action": {
-        "label": "拿出那张席卡，问她现在为什么停住不说。",
+        "label": "拿出那张席卡，问她宏图今晚为什么也像要赴约。",
         "tendency": "empathy",
         "risk": "low",
         "effects": {
@@ -143,31 +143,8 @@ export const OPPORTUNITIES: Readonly<Record<string, readonly Opportunity[]>> = {
             "F_OPENING_CARD_RETURN"
           ]
         },
-        "consequence": "你拿出问号席卡，小满先将它翻回没有字的一面。你请她等会儿继续讲，现在先说伴郎今晚哪里和平日不同，她回头看那部没带走的手机。",
-        "progress": "叶小满指出伴郎刻意清醒，席卡上的名字仍等她讲。"
-      }
-    }
-  ],
-  p04f: [
-    {
-      "insteadOf": "C",
-      "requires": "F_P_WITNESS_VAN",
-      "context": "司机认出传话的那位乘客，他还在路边等车。",
-      "action": {
-        "label": "找后排乘客，当面核对他是怎么认出伴郎的。",
-        "tendency": "evidence",
-        "risk": "low",
-        "effects": {
-          "relation": 1,
-          "world": 1,
-          "flags": [
-            "F_P_SEARCH_YE",
-            "F_P_PASSENGER_CHECK",
-            "F_PASSENGER_ROUTE"
-          ]
-        },
-        "consequence": "你约后排乘客回原站位，先请他别看婚宴照片。近道继续由民警核，原片交陆晚，你只想听清那次认人究竟从哪儿开始。",
-        "progress": "乘客认出的是婚宴照片里的人，不是巷口经过的人。"
+        "consequence": "你拿出问号席卡，指着孟小禾后面的问号，请小满先讲宏图今晚哪里和平日不同。她看了一阵，将纸接到手里，回头看那部没带走的手机。",
+        "progress": "小满讲出宏图今晚的反常，席卡与旧照片仍由你收好。"
       }
     }
   ],

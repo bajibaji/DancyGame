@@ -38,9 +38,9 @@ describe('继承幕与实际分支', () => {
     expect(() => resolveChapters(chapter([{ id: 'a', title: '不完整' }]))).toThrow('场景字段不完整')
   })
 
-  it('54 组选择均有三个独立经历，继承分支保留母幕证据与同一汇合点', () => {
+  it('前两章每组选择均有三个独立经历，继承分支保留母幕证据与同一汇合点', () => {
     const choices = CHAPTERS.slice(0, 2).flatMap(({ scenes }) => scenes.filter(({ options }) => options))
-    expect(choices).toHaveLength(54)
+    expect(choices).toHaveLength(49)
     for (const scene of choices) {
       const experiences = scene.options!.map((option) => {
         const state = choose(createInitialState(scene.id), scene, option)
@@ -51,6 +51,18 @@ describe('继承幕与实际分支', () => {
       })
       expect(new Set(experiences).size, scene.id).toBe(3)
       for (const body of experiences) expect(body.length, scene.id).toBeGreaterThanOrEqual(200)
+    }
+  })
+
+  it('普通分支与旧档母幕的同一次行动必须一致，不能只修其中一份', () => {
+    for (const chapter of CHAPTERS.slice(0, 2)) for (const scene of chapter.scenes) {
+      for (const option of scene.options ?? []) {
+        const target = getScene(option.next)!
+        if (!target.inherits) continue
+        const parent = getScene(target.inherits)!
+        const variant = parent.variants?.find(({ flag }) => option.effects.flags?.includes(flag))
+        if (variant) expect(variant.body, scene.id + '/' + option.key).toBe(target.body)
+      }
     }
   })
 
@@ -92,8 +104,8 @@ describe('继承幕与实际分支', () => {
     expect(getScene('lab02c')!.options![1].consequence).toContain('联系挡酒工人')
     expect(getScene('feast01a_B')!.body).toContain('在电话里')
     expect(getScene('feast01a_B')!.body).not.toContain('他摇头')
-    expect(getScene('pw07b')!.body).toContain('你与叶小满打过招呼，陪他')
-    expect(getScene('pw07c')!.options![1].label).toContain('再回电话')
+    expect(getScene('p04a')!.body).toContain('小工刚补送完喜饼')
+    expect(getScene('p03f')!.options![1].label).toContain('红包')
   })
 
   it('分支幕的已读事实参与提要，停在该幕时不提前揭晓', () => {

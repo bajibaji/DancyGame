@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getScene, getSceneBaseId } from '../src/content/index'
+import { getScene, getSceneBaseId, RETIRED_OPENING_SCENES } from '../src/content/index'
 import { CHOICE_UNDO_MS, createInitialState } from '../src/game/engine'
 import { choiceOffers } from '../src/game/choices'
 import { resolveSceneBody, resolveSceneFollowUps, resolveSceneProgress } from '../src/game/narrative'
@@ -35,7 +35,7 @@ describe('序章两次查证与跨章交接', () => {
 
   it.each(routes)('搜寻 $search、交接 $handoff：两张材料按时开放，解题或跳过均可进第一章', async ({ search, handoff }) => {
     const { store, storage } = await loadStore({ ...createInitialState('p01a', 11), started: true }, 3)
-    const pick = (id: string): ChoiceKey => id === 'p03f' || id === 'p04f' ? search : id === 'p08f' ? handoff : 'A'
+    const pick = (id: string): ChoiceKey => id === 'p04c' ? search : id === 'p08f' ? handoff : 'A'
     const seen = new Set<string>()
     const answer = handoff !== 'B'
 
@@ -64,7 +64,6 @@ describe('序章两次查证与跨章交接', () => {
 
       if (scene.options) {
         const offers = choiceOffers(scene, state.runSeed, state.flags)
-        if (scene.id === 'p04f') expect(offers.some(({ opportunity }) => opportunity?.includes('乘客'))).toBe(search === 'C')
         const offer = offers.find(({ option }) => option.key === pick(scene.id))!
         state.choose(offer.key, scene.id)
       } else {
@@ -73,9 +72,9 @@ describe('序章两次查证与跨章交接', () => {
       }
     }
 
-    expect(seen.size).toBe(86)
+    expect(seen.size).toBe(44)
     for (const id of ['p04a', 'p05a', 'p09a']) expect([...seen].some((seenId) => getSceneBaseId(seenId) === id), id).toBe(true)
-    expect(store.getState().history).toHaveLength(28)
+    expect(store.getState().history).toHaveLength(14)
     const saved = JSON.parse(storage.getItem(SAVE_KEY)!)
     const { store: reloaded } = await loadStore(saved.state, saved.version)
     expect(reloaded.getState()).toMatchObject({ sceneId: 'c0101c', runSeed: 11, clues: saved.state.clues, solved: answer ? ['D11'] : [], history: saved.state.history })
@@ -84,7 +83,7 @@ describe('序章两次查证与跨章交接', () => {
   it.each([
     ['p04c', 'p05a', '沿马宏图离席的方向找人。'],
     ['p08c', 'p09a', '先跟叶小满说，现在不能认人。'],
-    ['p16c', 'c0101a', '去老厂，找竖井。'],
+    ['p16c', 'lab01a', '去老厂，找竖井。'],
   ])('旧档已选 %s 后从 %s 原地续读', async (before, current, label) => {
     const choice = { sceneId: before, chapter: 'prologue', choice: 'A', label, at: 100, next: current }
     const saved = { ...createInitialState(current, 11), started: true, visited: [before, current], appliedScenes: [before, current], history: [choice] }
@@ -118,16 +117,59 @@ describe('序章两次查证与跨章交接', () => {
     const { store: pending } = await loadStore({ ...createInitialState('p16c', 11), started: true }, 3)
     expect(pending.getState().clues).toEqual([])
     pending.getState().choose('A', 'p16c')
-    expect(pending.getState()).toMatchObject({ sceneId: 'c0101a', clues: ['C27', 'C28'] })
+    expect(pending.getState().sceneId).toMatch(/^lab01a(?:_[BC])?$/)
+    expect(pending.getState().clues).toEqual([])
 
     const { store: ended } = await loadStore({ ...createInitialState('c0716a'), started: true, screen: 'ending', ending: 'bad', visited: ['c0101a', 'c0716a'] }, 3)
     expect(ended.getState()).toMatchObject({ sceneId: 'c0716a', screen: 'ending', ending: 'bad', clues: [] })
   })
 })
 
+describe('压缩序章后的旧档', () => {
+  it.each(Object.entries(RETIRED_OPENING_SCENES))('%s 原地接入 %s，不回滚、不重算已选后果', async (from, to) => {
+    const history = [{ sceneId: 'p01c', chapter: 'prologue', choice: 'A' as const, label: '旧版实际行动', at: 100, next: from, consequence: '旧版已经显示并结算的后果。' }]
+    const saved = { ...createInitialState(from, 23), started: true, visited: ['p01a', from], appliedScenes: ['p01a', from], flags: { F_OPENING_PHOTO: true }, history }
+    const { store, storage } = await loadStore(saved, 3)
+    expect(store.getState()).toMatchObject({ sceneId: to, meta: saved.meta, runSeed: 23, flags: saved.flags, history, visited: ['p01a', to], appliedScenes: ['p01a', to] })
+    const raw = JSON.parse(storage.getItem(SAVE_KEY)!)
+    const { store: reloaded } = await loadStore(raw.state, raw.version)
+    expect(reloaded.getState()).toMatchObject({ sceneId: to, meta: saved.meta, history })
+  })
+
+  it('多个旧幕合并后已读列表不重复渲染同一幕，历史原文仍保留', async () => {
+    const visited = ['p01a', 'pw02b', 'pw02c', 'pw03a', 'pw03b', 'pw03c', 'pw04b']
+    const saved = { ...createInitialState('pw04b', 23), started: true, visited, appliedScenes: visited }
+    const { store } = await loadStore(saved, 3)
+    expect(store.getState().visited).toEqual(['p01a', 'pw04b'])
+    expect(store.getState().appliedScenes).toEqual(['p01a', 'pw04b'])
+    expect(store.getState().meta).toEqual(saved.meta)
+  })
+
+  it.each(['F_TO_OLDFACTORY', 'F_TO_ARCHIVE', 'F_WAIT_LAB'])('旧章界已经做过调查的 %s 档不重播迁入首章的问询', async (flag) => {
+    const history = [{ sceneId: 'p16c', chapter: 'prologue', choice: 'A' as const, label: '旧版已完成的调查安排', at: 100, next: 'c0101a' }]
+    const saved = { ...createInitialState('c0101b', 23), started: true, visited: ['p16c', 'c0101a', 'c0101b'], appliedScenes: ['p16c', 'c0101a', 'c0101b'], flags: { [flag]: true }, history }
+    const target = getScene('p16c')!.options!.find((option) => option.effects.flags!.includes(flag))!.next
+    const { store, storage } = await loadStore(saved, 3)
+    store.getState().advance(getScene('c0101b')!)
+    expect(store.getState()).toMatchObject({ sceneId: target, history, meta: saved.meta })
+    const raw = JSON.parse(storage.getItem(SAVE_KEY)!)
+    const { store: reloaded } = await loadStore(raw.state, raw.version)
+    expect(reloaded.getState()).toMatchObject({ sceneId: target, history, meta: saved.meta })
+  })
+
+  it('旧档停在首章已迁入的调查仍可继续，不倒回身份揭晓', async () => {
+    const saved = { ...createInitialState('p12a', 23), started: true, visited: ['p09c', 'p03d', 'p12a'], appliedScenes: ['p12a'], clues: ['C03', 'C27', 'C28'], memories: ['M01'], flags: { F_BEAT_p11c_A: true } }
+    const { store } = await loadStore(saved, 3)
+    expect(store.getState()).toMatchObject({ ...saved })
+    expect(getScene(store.getState().sceneId)!.chapter).toBe('ch01')
+    store.getState().advance(getScene('p12a')!)
+    expect(store.getState().sceneId).toBe('p12b')
+  })
+})
+
 describe('游玩进度', () => {
   it('继承幕刷新保留所在支路，关键材料不提前补，撤回可切另一支且只结算一次', async () => {
-    const scene = getScene('pw08c')!
+    const scene = getScene('p04c')!
     const initial = { ...createInitialState(scene.id, 11), started: true }
     const { store, storage } = await loadStore(initial, 3)
     const offer = choiceOffers(scene, 11, {}).find(({ option }) => option.key === 'B')!
@@ -135,6 +177,7 @@ describe('游玩进度', () => {
     const selected = store.getState()
     expect(selected.sceneId).toBe('p05a_B')
     expect(selected.clues.filter((id) => id === 'C27')).toHaveLength(1)
+    expect(selected.clues).toContain('C03')
     expect(selected.clues).not.toContain('C28')
     const raw = JSON.parse(storage.getItem(SAVE_KEY)!)
     const { store: reloaded } = await loadStore(raw.state, raw.version)
@@ -147,7 +190,7 @@ describe('游玩进度', () => {
     store.getState().choose(alternate.key, scene.id)
     expect(store.getState().sceneId).toBe('p05a_C')
     expect(store.getState().clues.filter((id) => id === 'C27')).toHaveLength(1)
-    expect(store.getState().flags.F_pw08_B).toBeUndefined()
+    expect(store.getState().flags.F_BEAT_p04c_B).toBeUndefined()
   })
 
   it('离开满四小时才待看提要，关闭与刷新不会重结算，重新开局清除旧提醒', async () => {
@@ -286,12 +329,12 @@ describe('游玩进度', () => {
     const alternate = offers.find(({ option }) => option.key === 'C')!
     store.getState().choose(collect.key, scene.id)
     store.getState().meet('柳湘')
-    expect(store.getState().clues).toEqual(['C03'])
+    expect(store.getState().clues).toEqual(['C03', 'C27'])
     expect(store.getState().metCharacters).toContain('liuxiang')
     store.getState().undo()
     expect(store.getState()).toMatchObject({ sceneId: 'p04c', clues: [], flags: {}, visited: ['p04c'], history: [], metCharacters: ['jiangjia'] })
     store.getState().choose(alternate.key, scene.id)
-    expect(store.getState().clues).toEqual([])
+    expect(store.getState().clues).toEqual(['C03', 'C27'])
     for (const flag of alternate.option.effects.flags ?? []) expect(store.getState().flags[flag]).toBe(true)
     for (const flag of collect.option.effects.flags ?? []) expect(store.getState().flags[flag]).toBeUndefined()
     expect(store.getState().history.map(({ choice }) => choice)).toEqual([alternate.key])

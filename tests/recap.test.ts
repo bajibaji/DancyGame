@@ -29,7 +29,8 @@ describe('离线后的前情提要', () => {
     const text = recap.facts.join('')
     expect(text).toContain('马宏图')
     expect(text).not.toContain('离席')
-    for (const spoiler of ['躯干', '遗骸', '袁衷', '孟小禾']) expect(text).not.toContain(spoiler)
+    expect(text).toContain('孟小禾')
+    for (const spoiler of ['躯干', '遗骸', '袁衷']) expect(text).not.toContain(spoiler)
     expect(recap.scene).toBe(getScene(state.sceneId)!.title)
     const arrived = buildStoryRecap(at('p06a')).facts.join('')
     expect(arrived).toContain('十五')
@@ -40,7 +41,7 @@ describe('离线后的前情提要', () => {
   it('按实际完成场景回顾，不凭存档位置或被塞入的未来记录补剧情', () => {
     const minimal = { ...createInitialState('handoff01c'), visited: ['handoff01c'] }
     expect(buildStoryRecap(minimal).facts).toEqual([])
-    const state = at('pw03c')
+    const state = at('pw04c')
     state.visited.push('c0101a', 'handoff01b')
     const text = buildStoryRecap(state).facts.join('')
     expect(text).not.toContain('身份检验')
@@ -61,8 +62,10 @@ describe('离线后的前情提要', () => {
   it('第一章身份回执与学校旧事只在读过以后进入提要，后续只回顾实际持有材料', () => {
     expect(buildStoryRecap(at('c0101a')).facts.join('')).not.toContain('01 是马宏图')
     expect(buildStoryRecap(at('c0101b')).facts.join('')).toContain('01 是马宏图')
-    expect(buildStoryRecap(at('handoff01a')).facts.join('')).not.toContain('空椅是留给')
-    expect(buildStoryRecap(at('handoff01b')).facts.join('')).toContain('空椅是留给')
+    expect(buildStoryRecap(at('pw01a')).facts.join('')).not.toContain('孟小禾')
+    expect(buildStoryRecap(at('pw01b')).facts.join('')).toContain('孟小禾')
+    expect(buildStoryRecap(at('handoff01a')).facts.join('')).not.toContain('电影票')
+    expect(buildStoryRecap(at('handoff01b')).facts.join('')).toContain('电影票')
     expect(buildStoryRecap(at('clock01a')).facts.join('')).toContain('01 是马宏图')
     const later = at('c0109a')
     later.clues = ['C04', 'C22']
