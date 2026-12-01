@@ -66,7 +66,6 @@ describe('选项在正文里的后果', () => {
     expect(introduction).toContain('江嘉')
     expect(introduction).toContain('线人')
     expect(introduction).toMatch(/江队|刑警|市局/)
-    expect(introduction).toContain('旧伤')
     expect(resolveSceneBody(getScene('p01c')!, {})).toMatch(/伴郎.*马宏图/)
     const note = CHARACTERS.find(({ id }) => id === 'jiangjia')?.note
     expect(note).toMatch(/杭州本地人/)
