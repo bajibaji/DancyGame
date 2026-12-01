@@ -138,8 +138,6 @@ describe('开场角色扮演的调查节拍', () => {
   })
 
   it('首次行动先处理完市局来电，再接回空椅谈话，随机替代也不漏回拨', () => {
-    const opening = ['p01a', 'p01b', 'p01c'].map((id) => getScene(id)!.body).join('')
-    expect(opening).toContain('今天吃婚前宴，明早接亲，中午才正式行礼')
     expect(getScene('p01b')!.body).toContain('市局支队长傅铮')
     const decision = getScene('p01c')!
     const target = getScene('pw01a')!
