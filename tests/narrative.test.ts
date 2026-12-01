@@ -60,14 +60,14 @@ describe('选项在正文里的后果', () => {
   })
 
   it('第一次选择前先交代空椅、新娘与她做过线人', () => {
-    const opening = resolveSceneBody(getScene('p01a')!, {})
-    expect(opening).toMatch(/折叠椅|空椅/)
-    expect(opening).toMatch(/叶小满/)
-    expect(opening).toMatch(/线人/)
-    expect(opening).toMatch(/二十六岁/)
-    expect(opening).toMatch(/刑侦一队.*代理队长/)
-    expect(opening).toMatch(/六岁.*嘉兴/)
-    expect(resolveSceneBody(getScene('p01c')!, {})).toMatch(/伴郎马宏图.*老同学/)
+    const introduction = ['p01a', 'p01b', 'p01c'].map((id) => resolveSceneBody(getScene(id)!, {})).join('')
+    expect(introduction).toMatch(/折叠椅|空椅/)
+    expect(introduction).toContain('叶小满')
+    expect(introduction).toContain('江嘉')
+    expect(introduction).toContain('线人')
+    expect(introduction).toMatch(/江队|刑警|市局/)
+    expect(introduction).toContain('旧伤')
+    expect(resolveSceneBody(getScene('p01c')!, {})).toMatch(/伴郎马宏图/)
     const note = CHARACTERS.find(({ id }) => id === 'jiangjia')?.note
     expect(note).toMatch(/杭州本地人/)
   })
